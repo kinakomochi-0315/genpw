@@ -33,10 +33,14 @@ type format struct {
 	length  int    // 文字数
 	upper   bool   // 大文字を使うかどうか
 	symbols string // 使う記号。空なら記号なし
+	numeric bool   // 数字だけを使うかどうか。真なら upper と symbols は無視
 }
 
 // classes は書式設定で有効な文字種の一覧を固定順で返却
 func (f format) classes() []string {
+	if f.numeric {
+		return []string{digitChars}
+	}
 	sets := []string{lowerChars}
 	if f.upper {
 		sets = append(sets, upperChars)

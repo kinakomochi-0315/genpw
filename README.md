@@ -34,6 +34,12 @@ genpw google
 genpw google -a alice@example.com -r 2 -l 16 -c
 ```
 
+数字だけの4桁の暗証番号を作る例：
+
+```bash
+genpw mybank -n -l 4
+```
+
 ## オプション
 
 | オプション | 既定値 | 説明 |
@@ -45,6 +51,7 @@ genpw google -a alice@example.com -r 2 -l 16 -c
 | `--no-uppercase` | オフ | 大文字を使いません |
 | `--no-symbols` | オフ | 記号を使いません |
 | `--symbols` | `!#$%&*+-=?@^_` | 使う記号を指定します |
+| `-n, --numeric` | オフ | 数字だけでパスワードを作ります。`--no-uppercase`、`--no-symbols`、`--symbols` とは同時に指定できません |
 | `-c, --copy` | オフ | パスワードを表示せず、クリップボードにコピーします |
 
 生成したパスワードには、使う文字種（小文字、大文字、数字、記号）がそれぞれ1文字以上入るようになっています

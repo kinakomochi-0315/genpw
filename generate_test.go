@@ -22,6 +22,7 @@ func TestGolden(t *testing.T) {
 		{"", 1, defaultFormat, "O*30L9LcYKB@XPn!C+gD"},
 		{"alice@example.com", 2, defaultFormat, "yeToM_FL=DZDB!-^Ha7l"},
 		{"alice@example.com", 2, format{length: 12, upper: false, symbols: ""}, "4kjuffbb86v6"},
+		{"alice@example.com", 2, format{length: 6, numeric: true}, "445439"},
 	}
 	for _, c := range cases {
 		got := generate(deriveSeed([]byte("correct horse"), "github", c.account, c.revision), c.f)
@@ -56,6 +57,7 @@ func TestGenerateClasses(t *testing.T) {
 		{upper: true, symbols: ""},
 		{upper: false, symbols: ""},
 		{upper: true, symbols: "_-"},
+		{numeric: true},
 	}
 	seed := make([]byte, seedSize)
 	for _, f := range formats {
@@ -123,6 +125,7 @@ func TestValidate(t *testing.T) {
 	ok("x1", "Alice.B+tag@example.com", 3, defaultFormat)
 	ok("a", "", 1, short(minLength))
 	ok("a", "", 1, short(maxLength))
+	ok("a", "", 1, format{length: minLength, numeric: true})
 
 	ng("", "", 1, defaultFormat)
 	ng("GitHub", "", 1, defaultFormat)
@@ -132,6 +135,7 @@ func TestValidate(t *testing.T) {
 	ng("a", "", 0, defaultFormat)
 	ng("a", "", 1, short(minLength-1))
 	ng("a", "", 1, short(maxLength+1))
+	ng("a", "", 1, format{length: minLength - 1, numeric: true})
 	ng("a", "", 1, format{length: 20, upper: true, symbols: "!a"})
 	ng("a", "", 1, format{length: 20, upper: true, symbols: "! "})
 	ng("a", "", 1, format{length: 20, upper: true, symbols: "!!"})

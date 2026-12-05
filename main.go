@@ -31,6 +31,7 @@ func run() error {
 		revision                    uint32
 		length                      int
 		noSymbols, noUpper, copyOut bool
+		numeric                     bool
 	)
 	pflag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "使い方: genpw [オプション] <サービス名>")
@@ -43,6 +44,7 @@ func run() error {
 	pflag.BoolVar(&noSymbols, "no-symbols", false, "記号を使わない")
 	pflag.StringVar(&symbols, "symbols", defaultSymbols, "使う記号")
 	pflag.BoolVar(&noUpper, "no-uppercase", false, "大文字を使わない")
+	pflag.BoolVarP(&numeric, "numeric", "n", false, "数字だけを使う")
 	pflag.BoolVarP(&copyOut, "copy", "c", false, "表示せずクリップボードへコピー")
 	pflag.Parse()
 
@@ -50,7 +52,15 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if noSymbols {
+	if numeric {
+		// 文字種の指定が黙って無視されたと誤解させないため、併用はエラー
+		for _, name := range []string{"no-uppercase", "no-symbols", "symbols"} {
+			if pflag.CommandLine.Changed(name) {
+				return fmt.Errorf("-n/--numeric と --%s は同時に指定できません", name)
+			}
+		}
+		symbols = ""
+	} else if noSymbols {
 		if pflag.CommandLine.Changed("symbols") {
 			return errors.New("--no-symbols と --symbols は同時に指定できません")
 		}
@@ -58,7 +68,7 @@ func run() error {
 	} else if symbols == "" {
 		return errors.New("--symbols に空文字は指定できません。記号を使わない場合は --no-symbols を指定してください")
 	}
-	f := format{length: length, upper: !noUpper, symbols: symbols}
+	f := format{length: length, upper: !noUpper, symbols: symbols, numeric: numeric}
 	if err := validate(service, account, revision, f); err != nil {
 		return err
 	}
