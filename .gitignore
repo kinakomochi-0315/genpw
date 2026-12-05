@@ -1,0 +1,5 @@
+# go build で生成されるバイナリ
+/genpw
+
+# JetBrains IDE の設定
+.idea/
