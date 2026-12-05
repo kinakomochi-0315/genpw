@@ -3,9 +3,18 @@
 マスターパスワードとサービス名から、サービスごとのパスワードを生成するCLIアプリケーションです  
 同じ入力からは毎回同じパスワードが出るので、パスワードをどこにも保存せずに済みます
 
-## ビルド
+## インストール
 
 Go 1.26.1 以降が必要です
+
+```bash
+go install github.com/kinakomochi-0315/genpw@latest
+```
+
+`$(go env GOPATH)/bin`（通常は `~/go/bin`）に `genpw` が入ります  
+このフォルダを PATH に追加してから使ってください
+
+## ビルド
 
 ```bash
 go build -o genpw .

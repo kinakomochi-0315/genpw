@@ -1,4 +1,4 @@
-module genpw
+module github.com/kinakomochi-0315/genpw
 
 go 1.26.1
 
