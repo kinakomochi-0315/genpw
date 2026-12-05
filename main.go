@@ -32,7 +32,11 @@ func run() error {
 		length                      int
 		noSymbols, noUpper, copyOut bool
 	)
-	pflag.StringVarP(&service, "service", "s", "", "サービス名（英数小文字、必須）")
+	pflag.Usage = func() {
+		fmt.Fprintln(os.Stderr, "使い方: genpw [オプション] <サービス名>")
+		pflag.PrintDefaults()
+	}
+	pflag.StringVarP(&service, "service", "s", "", "サービス名（英数小文字）。位置引数でも指定可")
 	pflag.StringVarP(&account, "account", "a", "", "アカウント（空白を除くASCII文字）")
 	pflag.Uint32VarP(&revision, "revision", "r", 1, "リビジョン番号（1以上）")
 	pflag.IntVarP(&length, "length", "l", defaultLength, fmt.Sprintf("パスワードの長さ（%d〜%d）", minLength, maxLength))
@@ -42,8 +46,9 @@ func run() error {
 	pflag.BoolVarP(&copyOut, "copy", "c", false, "表示せずクリップボードへコピー")
 	pflag.Parse()
 
-	if pflag.NArg() > 0 {
-		return fmt.Errorf("不明な引数です: %q", pflag.Arg(0))
+	service, err := resolveService(service, pflag.CommandLine.Changed("service"), pflag.Args())
+	if err != nil {
+		return err
 	}
 	if noSymbols {
 		if pflag.CommandLine.Changed("symbols") {
@@ -75,10 +80,25 @@ func run() error {
 	return nil
 }
 
+// resolveService は -s/--service の値と位置引数から、使うサービス名を決定
+//
+// 両方の指定は、どちらを意図したか曖昧なのでエラー。未指定時の空文字は validate で拒否
+func resolveService(flagValue string, flagSet bool, args []string) (string, error) {
+	switch {
+	case len(args) == 0:
+		return flagValue, nil
+	case len(args) > 1:
+		return "", fmt.Errorf("不明な引数です: %q", args[1])
+	case flagSet:
+		return "", errors.New("サービス名は -s か位置引数のどちらか一方で指定してください")
+	}
+	return args[0], nil
+}
+
 // validate はコマンドライン引数で受け取った素材と書式設定の検証
 func validate(service, account string, revision uint32, f format) error {
 	if !serviceRe.MatchString(service) {
-		return errors.New("-s/--service には英数小文字のサービス名を指定してください")
+		return errors.New("サービス名を英数小文字で指定してください（例: genpw google）")
 	}
 	if !isPrintableASCII(account) {
 		return errors.New("-a/--account には空白を除くASCII文字だけを使ってください")

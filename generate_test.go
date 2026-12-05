@@ -80,6 +80,29 @@ func TestGenerateClasses(t *testing.T) {
 	}
 }
 
+// TestResolveService は -s と位置引数の組み合わせごとのサービス名決定の確認
+func TestResolveService(t *testing.T) {
+	cases := []struct {
+		flagValue string
+		flagSet   bool
+		args      []string
+		want      string
+		wantErr   bool
+	}{
+		{"", false, []string{"google"}, "google", false},   // 位置引数だけ
+		{"google", true, nil, "google", false},             // -s だけ
+		{"google", true, []string{"github"}, "", true},     // 両方
+		{"", false, []string{"google", "alice"}, "", true}, // 位置引数が2つ
+		{"", false, nil, "", false},                        // どちらもなし（validate で拒否）
+	}
+	for _, c := range cases {
+		got, err := resolveService(c.flagValue, c.flagSet, c.args)
+		if got != c.want || (err != nil) != c.wantErr {
+			t.Errorf("%+v: got (%q, %v)", c, got, err)
+		}
+	}
+}
+
 // TestValidate は不正な入力がエラーになり、正しい入力が通ることの確認
 func TestValidate(t *testing.T) {
 	ok := func(s, a string, r uint32, f format) {
