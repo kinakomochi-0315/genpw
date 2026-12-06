@@ -31,10 +31,11 @@ func run() error {
 		revision                    uint32
 		length                      int
 		noSymbols, noUpper, copyOut bool
-		numeric                     bool
+		numeric, resetMaster        bool
 	)
 	pflag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "使い方: genpw [オプション] <サービス名>")
+		fmt.Fprintln(os.Stderr, "        genpw --reset-master")
 		pflag.PrintDefaults()
 	}
 	pflag.StringVarP(&service, "service", "s", "", "サービス名（英数小文字）。位置引数でも指定可")
@@ -46,7 +47,21 @@ func run() error {
 	pflag.BoolVar(&noUpper, "no-uppercase", false, "大文字を使わない")
 	pflag.BoolVarP(&numeric, "numeric", "n", false, "数字だけを使う")
 	pflag.BoolVarP(&copyOut, "copy", "c", false, "表示せずクリップボードへコピー")
+	pflag.BoolVar(&resetMaster, "reset-master", false, "マスターパスワードを登録し直す（単独で指定）")
 	pflag.Parse()
+
+	if resetMaster {
+		// 再登録と生成を同時に頼まれても、どちらの意図か曖昧なので単独指定に限定
+		if pflag.NFlag() > 1 || pflag.NArg() > 0 {
+			return errors.New("--reset-master は他の引数と同時に指定できません")
+		}
+		path, err := masterPath()
+		if err != nil {
+			return err
+		}
+		_, err = registerMaster(path)
+		return err
+	}
 
 	service, err := resolveService(service, pflag.CommandLine.Changed("service"), pflag.Args())
 	if err != nil {
@@ -73,7 +88,7 @@ func run() error {
 		return err
 	}
 
-	master, err := readMaster()
+	master, err := obtainMaster()
 	if err != nil {
 		return err
 	}
@@ -154,10 +169,55 @@ func isPrintableASCII(s string) bool {
 	return true
 }
 
-// readMaster は端末からマスターパスワードを確認入力つきで読み取り
+// obtainMaster は登録済みの検証値と照合したマスターパスワードを返却
+//
+// 未登録なら確認入力つきで読み取って登録。登録済みなら1回の入力を検証値と照合
+func obtainMaster() ([]byte, error) {
+	path, err := masterPath()
+	if err != nil {
+		return nil, err
+	}
+	data, err := loadVerifier(path)
+	if err != nil {
+		return nil, err
+	}
+	if data == nil {
+		return registerMaster(path)
+	}
+	master, err := readMaster(false)
+	if err != nil {
+		return nil, err
+	}
+	ok, err := checkVerifier(data, master)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, errors.New("マスターパスワードが登録済みのものと一致しません（変更する場合は --reset-master）")
+	}
+	return master, nil
+}
+
+// registerMaster はマスターパスワードを確認入力つきで読み取り、検証値を path に保存
+func registerMaster(path string) ([]byte, error) {
+	master, err := readMaster(true)
+	if err != nil {
+		return nil, err
+	}
+	data, err := newVerifier(master)
+	if err != nil {
+		return nil, err
+	}
+	if err := saveVerifier(path, data); err != nil {
+		return nil, err
+	}
+	return master, nil
+}
+
+// readMaster は端末からマスターパスワードを読み取り。confirm が真なら確認のため2回入力
 //
 // プロンプトは標準エラーに出し、標準出力をパスワード出力専用に保持
-func readMaster() ([]byte, error) {
+func readMaster(confirm bool) ([]byte, error) {
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) {
 		return nil, errors.New("マスターパスワードは端末から入力してください")
@@ -169,11 +229,14 @@ func readMaster() ([]byte, error) {
 	if len(master) == 0 {
 		return nil, errors.New("マスターパスワードが空です")
 	}
-	confirm, err := prompt(fd, "確認のためもう一度: ")
+	if !confirm {
+		return master, nil
+	}
+	again, err := prompt(fd, "確認のためもう一度: ")
 	if err != nil {
 		return nil, err
 	}
-	if !bytes.Equal(master, confirm) {
+	if !bytes.Equal(master, again) {
 		return nil, errors.New("マスターパスワードが一致しません")
 	}
 	return master, nil
